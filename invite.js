@@ -109,6 +109,7 @@ function paint(p) {
 function finish() {
   const opened = target === 1;
   cover.hidden = opened;
+  if (!opened) invitation.scrollTop = 0;
   invitation.inert = !opened;
   cover.inert = opened;
   invitation.setAttribute('aria-hidden', String(!opened));
@@ -160,51 +161,90 @@ function openInvitation() {
   location.hash = 'invitation';
 }
 
-function grip(x, y) {
-  if (wantsDetails()) return;
-  drag = {x, y, start:performance.now(), amount:0};
+function atInvitationEnd() {
+  return invitation.scrollHeight - invitation.clientHeight - invitation.scrollTop <= 2;
+}
+function returnToCover() {
+  focusAfter = true;
+  location.hash = 'cover';
+}
+
+function grip(panel, x, y) {
+  const returning = panel === invitation;
+  if (returning !== wantsDetails()) return;
+  if (returning && (!cover.hidden || !atInvitationEnd())) return;
+  drag = {returning, x, y, start:performance.now(), amount:0};
 }
 function pull(x, y) {
   if (!drag) return;
-  const distance = Math.max(0,drag.y - y);
-  if (Math.abs(x - drag.x) > distance + 20) return;
+  const distance = Math.max(0, drag.y - y);
+  if (Math.abs(x - drag.x) > distance + 12) {
+    release(true);
+    return;
+  }
   drag.amount = distance;
-  if (!preference.matches) aim(Math.min(.72, distance / Math.min(360, cover.clientHeight * .6)));
+  if (!preference.matches && distance > 3) {
+    cover.hidden = false;
+    const extent = Math.min(360, invitation.clientHeight * .6);
+    const travel = Math.min(.72, distance / extent);
+    aim(drag.returning ? 1 - travel : travel);
+  }
 }
 function release(cancelled = false) {
   if (!drag) return;
-  const {amount,start} = drag;
+  const {amount,start,returning} = drag;
   const fast = amount > 26 && amount / Math.max(1, performance.now() - start) > .35;
   drag = null;
-  if (!cancelled && (amount >= Math.min(70,cover.clientHeight * .105) || fast)) openInvitation();
-  else aim(0);
+  if (!cancelled && (amount >= Math.min(70,invitation.clientHeight * .105) || fast)) {
+    if (returning) returnToCover();
+    else openInvitation();
+  } else {
+    aim(returning ? 1 : 0);
+  }
+}
+for (const panel of [cover, invitation]) {
+  panel.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1) { release(true); return; }
+    grip(panel, event.touches[0].clientX, event.touches[0].clientY);
+  }, {passive:true});
+  panel.addEventListener('touchmove', event => {
+    if (!drag || event.touches.length !== 1) return;
+    pull(event.touches[0].clientX, event.touches[0].clientY);
+    if (drag?.returning && drag.amount > 3 && event.cancelable) event.preventDefault();
+  }, {passive:false});
+  panel.addEventListener('touchend', event => {
+    if (drag && event.changedTouches.length) pull(event.changedTouches[0].clientX,event.changedTouches[0].clientY);
+    release();
+  }, {passive:true});
+  panel.addEventListener('touchcancel', () => release(true), {passive:true});
 }
 
-cover.addEventListener('touchstart', event => {
-  if (event.touches.length !== 1) { release(true); return; }
-  grip(event.touches[0].clientX, event.touches[0].clientY);
-}, {passive:true});
-cover.addEventListener('touchmove', event => {
-  if (event.touches.length === 1) pull(event.touches[0].clientX, event.touches[0].clientY);
-}, {passive:true});
-cover.addEventListener('touchend', event => {
-  if (drag && event.changedTouches.length) pull(event.changedTouches[0].clientX,event.changedTouches[0].clientY);
-  release();
-}, {passive:true});
-cover.addEventListener('touchcancel', () => release(true), {passive:true});
-let wheelTotal = 0, lastWheel = 0;
-cover.addEventListener('wheel', event => {
-  if (wantsDetails() || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-  if (event.cancelable) event.preventDefault();
+// Choose the destination once per wheel gesture, before native reading scroll.
+let wheelTotal = 0, lastWheel = -Infinity, wheelAction = null;
+document.addEventListener('wheel', event => {
   const now = performance.now();
-  if (now - lastWheel > 180) wheelTotal = 0;
+  if (now - lastWheel > 200) {
+    wheelTotal = 0;
+    wheelAction = null;
+    if (!event.ctrlKey && event.deltaY > 0) {
+      if (!wantsDetails() && !invitation.contains(event.target)) wheelAction = openInvitation;
+      else if (wantsDetails() && cover.hidden && atInvitationEnd()) wheelAction = returnToCover;
+    }
+  }
   lastWheel = now;
-  const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? cover.clientHeight : 1);
-  wheelTotal = Math.max(0, wheelTotal + delta);
-  if (wheelTotal >= 40) { wheelTotal = 0; openInvitation(); }
+  if (!wheelAction || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  if (event.cancelable) event.preventDefault();
+  const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? invitation.clientHeight : 1;
+  wheelTotal = Math.max(0, wheelTotal + event.deltaY * factor);
+  if (wheelTotal >= 40) {
+    wheelAction();
+    wheelAction = null;
+  }
 }, {passive:false});
 openLink.addEventListener('click', event => { event.preventDefault(); openInvitation(); });
-backLink.addEventListener('click', () => { focusAfter = true; });
+for (const link of [backLink, document.querySelector('.return-gesture')]) {
+  link.addEventListener('click', () => { focusAfter = true; });
+}
 document.addEventListener('keydown', event => {
   if (!wantsDetails() && ['ArrowDown','PageDown',' '].includes(event.key) && !event.altKey && !event.metaKey && !event.ctrlKey) {
     event.preventDefault(); openInvitation();

@@ -101,7 +101,9 @@ a:focus-visible { outline: 2px solid #b1d9eb; outline-offset: 5px; }
 .actions { display: flex; gap: 12px; margin-top: 8px; }
 .actions a { display: inline-flex; justify-content: center; align-items: center; border: 1px solid #6f7b80; border-radius: 30px; min-height: 44px; padding: 8px 20px; font-size: .94rem; }
 .actions .map { background: #e6edf0; color: #111619; border-color: #e6edf0; font-weight: 550; }
-.sheet-foot { border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 21px 0 max(24px, env(safe-area-inset-bottom)); font-size: .81rem; color: var(--muted); }
+.sheet-foot { border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 8px 0 max(11px, env(safe-area-inset-bottom)); font-size: .81rem; color: var(--muted); }
+.return-gesture { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-right: auto; font-size: .875rem; color: #d5dfe3; }
+.return-gesture::before { content: ""; width: 18px; height: 2px; border-radius: 2px; background: currentColor; }
 .sheet-foot img { width: 100px; height: auto; }
 html.staged, .staged body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .staged #cover, .staged #invitation { position: fixed; inset: 0; min-height: 0; }
@@ -127,7 +129,7 @@ html.staged, .staged body { height: 100%; overflow: hidden; overscroll-behavior:
   .clock { gap: 3px; }
   .actions { gap: 10px; }
   .actions a { flex: 1; padding: 8px 6px; }
-  .sheet-foot { padding: 14px 0 max(16px,env(safe-area-inset-bottom)); }
+  .sheet-foot { padding: 2px 0 max(3px,env(safe-area-inset-bottom)); }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .hands-field { width: 103vw; top: 41%; } .cover-title { bottom: 15%; }
